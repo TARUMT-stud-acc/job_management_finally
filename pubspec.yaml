@@ -1,0 +1,26 @@
+
+name: delivery_confirmation_app
+description: A Flutter app for delivery confirmation with signature capture
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.3.4
+  cupertino_icons: ^1.0.2
+  image_picker: ^1.0.4
+  url_launcher: ^6.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
