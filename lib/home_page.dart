@@ -45,7 +45,7 @@ class _HomePageState extends State<HomePage> {
 
   void _applyFilters({String? query, DateTime? date, String? status}) {
     setState(() {
-      _filteredOrders = _deliveryOrders.where((order) {
+      var filteredList = _deliveryOrders.where((order) {
         // Text filter
         if (query != null && query.isNotEmpty) {
           final orderNumber = order['order_number']?.toString().toLowerCase() ?? '';
@@ -73,6 +73,54 @@ class _HomePageState extends State<HomePage> {
 
         return true;
       }).toList();
+
+      // Apply the same sorting logic to filtered results
+      filteredList.sort((a, b) {
+        try {
+          final dateA = a['delivery_date']?.toString();
+          final timeA = a['delivery_time']?.toString();
+          final dateB = b['delivery_date']?.toString();
+          final timeB = b['delivery_time']?.toString();
+
+          if (dateA == null && dateB == null) return 0;
+          if (dateA == null) return 1;
+          if (dateB == null) return -1;
+
+          final parsedDateA = DateTime.parse(dateA);
+          final parsedDateB = DateTime.parse(dateB);
+
+          if (parsedDateA.year == parsedDateB.year &&
+              parsedDateA.month == parsedDateB.month &&
+              parsedDateA.day == parsedDateB.day) {
+
+            if (timeA == null && timeB == null) return 0;
+            if (timeA == null) return 1;
+            if (timeB == null) return -1;
+
+            final timePartsA = timeA.split(':');
+            final timePartsB = timeB.split(':');
+
+            if (timePartsA.length >= 2 && timePartsB.length >= 2) {
+              final hourA = int.tryParse(timePartsA[0]) ?? 0;
+              final minuteA = int.tryParse(timePartsA[1]) ?? 0;
+              final hourB = int.tryParse(timePartsB[0]) ?? 0;
+              final minuteB = int.tryParse(timePartsB[1]) ?? 0;
+
+              final totalMinutesA = hourA * 60 + minuteA;
+              final totalMinutesB = hourB * 60 + minuteB;
+
+              return totalMinutesA.compareTo(totalMinutesB);
+            }
+          }
+
+          return parsedDateA.compareTo(parsedDateB);
+
+        } catch (e) {
+          return 0;
+        }
+      });
+
+      _filteredOrders = filteredList;
     });
   }
 
@@ -136,9 +184,65 @@ class _HomePageState extends State<HomePage> {
     final orders = await DeliveryService.getMyDeliveryOrders(mechanicId: mechanicId);
     final stats = await DeliveryService.getMyDeliveryStats(mechanicId: mechanicId);
 
+    // Sort orders by delivery date and time (nearest to latest)
+    orders.sort((a, b) {
+      try {
+        // Get delivery date and time for order a
+        final dateA = a['delivery_date']?.toString();
+        final timeA = a['delivery_time']?.toString();
+
+        // Get delivery date and time for order b
+        final dateB = b['delivery_date']?.toString();
+        final timeB = b['delivery_time']?.toString();
+
+        // Handle null dates - put them at the end
+        if (dateA == null && dateB == null) return 0;
+        if (dateA == null) return 1;
+        if (dateB == null) return -1;
+
+        // Parse dates
+        final parsedDateA = DateTime.parse(dateA);
+        final parsedDateB = DateTime.parse(dateB);
+
+        // If dates are the same, compare by time
+        if (parsedDateA.year == parsedDateB.year &&
+            parsedDateA.month == parsedDateB.month &&
+            parsedDateA.day == parsedDateB.day) {
+
+          // Handle null times - put them at the end of the same day
+          if (timeA == null && timeB == null) return 0;
+          if (timeA == null) return 1;
+          if (timeB == null) return -1;
+
+          // Parse times (assuming format like "22:30:00" or "22:30")
+          final timePartsA = timeA.split(':');
+          final timePartsB = timeB.split(':');
+
+          if (timePartsA.length >= 2 && timePartsB.length >= 2) {
+            final hourA = int.tryParse(timePartsA[0]) ?? 0;
+            final minuteA = int.tryParse(timePartsA[1]) ?? 0;
+            final hourB = int.tryParse(timePartsB[0]) ?? 0;
+            final minuteB = int.tryParse(timePartsB[1]) ?? 0;
+
+            final totalMinutesA = hourA * 60 + minuteA;
+            final totalMinutesB = hourB * 60 + minuteB;
+
+            return totalMinutesA.compareTo(totalMinutesB);
+          }
+        }
+
+        // Compare by date
+        return parsedDateA.compareTo(parsedDateB);
+
+      } catch (e) {
+        // If there's any parsing error, maintain original order
+        return 0;
+      }
+    });
+
     setState(() {
       _deliveryOrders = orders;
-      // Filter to show only pending orders by default
+      // Filter to show only pending orders by default (now sorted)
       _filteredOrders = orders.where((order) =>
       order['status'] == null ||
           order['status'] == '' ||
@@ -297,7 +401,7 @@ class _HomePageState extends State<HomePage> {
           // Stats Cards Section positioned to overlap
           SliverToBoxAdapter(
             child: Transform.translate(
-              offset: const Offset(0, -25),
+              offset: const Offset(0, 10),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 child: Column(
@@ -392,6 +496,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
                   ],
                 ),
               ),
@@ -865,10 +970,10 @@ class _HomePageState extends State<HomePage> {
             // Navigate based on selected index
             switch (index) {
               case 0:
-                // Already on home, no navigation needed
+              // Already on home, no navigation needed
                 break;
               case 1:
-                // Navigate to profile page
+              // Navigate to profile page
                 Navigator.push(
                   context,
                   MaterialPageRoute(
